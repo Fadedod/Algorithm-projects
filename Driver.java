@@ -1,161 +1,163 @@
+// This Driver file will be replaced by ours during grading
+// Do not include this file in your final submission
+
 import java.io.File;
-import java.util.ArrayList;
-import java.util.Scanner;
 import java.io.FileNotFoundException;
+import java.util.*;
 
-public class  Driver{
-    public static String filename;
-    public static boolean testGS_c;
-    public static boolean testGS_i;
-    public static boolean testBF;
-    public static void main(String[] args) throws Exception {
-        parseArgs(args);
 
-        if (testBF) {
-            Program1 program = new Program1();
-            Matching problem = parseMatchingProblemWithExample(filename);
-            boolean isStable = program.isStableMatching(problem);
-            if (isStable)
-                System.out.println("Matching provided is stable");
-            else
-                System.out.println("Matching provided is not stable");
-            testRun(problem);
-        } else {
-            Matching problem = parseMatchingProblem(filename);
-            testRun(problem);
-        }
+public class Driver {
+
+    private static String filename; // input file name
+    private static boolean testMST; // set to true by -m flag
+    public static  Program2 program = new Program2(); // instance of your graph
+    public static  boolean testHeap; // set to true by -h flag
+
+
+    private static void usage() { // error message
+        System.err.println("usage: java Driver [-h] [-m] <filename>");
+        System.err.println("\t-h\tTest Heap implementation");
+        System.err.println("\t-m\tTest findMaximumLength implementation");
+        System.exit(1);
     }
 
-    private static void usage() {
-        System.err.println("usage: java Driver [-u] [-s] [-m] <filename>");
-        System.err.println("\t-u\tTest Gale-Shapley university optimal implementation");
-        System.err.println("\t-s\tTest Gale-Shapley student optimal implementation");
-        System.err.println("\t-m\tCheck if input matching is stable");
-        System.exit(1);
+    public static void main(String[] args) throws Exception {
+        parseArgs(args);
+        if(testMST){
+            Problem problem = new Problem();
+            problem.setRegions(parseInputFile(filename));;
+            testMSTRun(problem);
+        }
+        else if(testHeap){
+            Heap<Region> heap = new Heap<>();
+            heap.buildHeap(parseHeapInputFile(filename));
+            testHeapRun(heap);
+        }
+        else{
+            usage();
+        }
     }
 
     public static void parseArgs(String[] args) {
         if (args.length == 0) {
             usage();
         }
-
         filename = "";
-        testGS_c = false;
-        testGS_i = false;
-        testBF = false;
-        boolean flagsPresent = false;
-
+        testMST = false;
         for (String s : args) {
-            if (s.equals("-u")) {
-                flagsPresent = true;
-                testGS_c = true;
-            } else if (s.equals("-s")) {
-                flagsPresent = true;
-                testGS_i = true;
-            } else if (s.equals("-m")) {
-                flagsPresent = true;
-                testBF = true;
-            } else if (!s.startsWith("-")) {
+            if (s.equals("-m")) {
+                testMST = true;
+            } else if(s.equals("-h")){
+                testHeap = true;
+            }
+            else if (!s.startsWith("-")) {
                 filename = s;
             } else {
                 System.err.printf("Unknown option: %s\n", s);
                 usage();
             }
         }
-        if (!flagsPresent) {
-            testGS_c = true;
-            testGS_i = true;
-        }
+
     }
 
-    public static Matching parseMatchingProblemWithExample(String inputFile) throws FileNotFoundException {
-        int m = 0;
-        int n = 0;
-        ArrayList<ArrayList<Integer>> universityPrefs, studentPrefs;
-        ArrayList<Integer> universityPositions;
-        ArrayList<Integer> exampleMatching;
-        Scanner sc = new Scanner(new File(inputFile));
-        String[] inputSizes = sc.nextLine().split(" ");
+    public static ArrayList<Region> parseInputFile(String filename) throws FileNotFoundException {
+        ArrayList<Region> regions = new ArrayList<>();
 
-        m = Integer.parseInt(inputSizes[0]);
-        n = Integer.parseInt(inputSizes[1]);
-        universityPositions = readPositionsList(sc, m);
-        universityPrefs = readPreferenceLists(sc, m);
-        studentPrefs = readPreferenceLists(sc, n);
+        int numV = 0, numE = 0;
+        Scanner sc = new Scanner(new File(filename));
+        String[] inputSize = sc.nextLine().split(" ");
+        numV = Integer.parseInt(inputSize[0]);
+        numE = Integer.parseInt(inputSize[1]);
+        HashMap<Integer, ArrayList<NeighborWeightTuple>> tempNeighbors = new HashMap<>();
+        for (int i = 0; i < numV; ++i) {
 
-        Matching problem = new Matching(m, n, universityPrefs, studentPrefs, universityPositions);
-        exampleMatching = readPositionsList(sc, n);
-        problem.setStudentMatching(exampleMatching);
+            String[] pairs = sc.nextLine().split(" ");
+            String[] pricePairs = sc.nextLine().split(" ");
 
-        return problem;
-    }
+            Integer currNode = Integer.parseInt(pairs[0]);
+            Region currentStudent = new Region(currNode);
+            regions.add(currNode, currentStudent);
+            ArrayList<NeighborWeightTuple> currNeighbors = new ArrayList<>();
+            tempNeighbors.put(currNode, currNeighbors);
 
-    public static Matching parseMatchingProblem(String inputFile) throws FileNotFoundException {
-        int m = 0;
-        int n = 0;
-        ArrayList<ArrayList<Integer>> universityPrefs, studentPrefs;
-        ArrayList<Integer> universityPositions;
-
-        Scanner sc = new Scanner(new File(inputFile));
-        String[] inputSizes = sc.nextLine().split(" ");
-
-        m = Integer.parseInt(inputSizes[0]);
-        n = Integer.parseInt(inputSizes[1]);
-        universityPositions = readPositionsList(sc, m);
-        universityPrefs = readPreferenceLists(sc, m);
-        studentPrefs = readPreferenceLists(sc, n);
-
-        Matching problem = new Matching(m, n, universityPrefs, studentPrefs, universityPositions);
-
-        return problem;
-    }
-
-    private static ArrayList<Integer> readPositionsList(Scanner sc, int m) {
-        ArrayList<Integer> universityPositions = new ArrayList<Integer>(0);
-
-        String[] positions = sc.nextLine().split(" ");
-        for (int i = 0; i < m; i++) {
-            universityPositions.add(Integer.parseInt(positions[i]));
-        }
-
-        return universityPositions;
-    }
-
-    private static ArrayList<ArrayList<Integer>> readPreferenceLists(Scanner sc, int m) {
-        ArrayList<ArrayList<Integer>> preferenceLists;
-        preferenceLists = new ArrayList<ArrayList<Integer>>(0);
-
-        for (int i = 0; i < m; i++) {
-            String line = sc.nextLine();
-            String[] preferences = line.split(" ");
-            ArrayList<Integer> preferenceList = new ArrayList<Integer>(0);
-            for (Integer j = 0; j < preferences.length; j++) {
-                preferenceList.add(Integer.parseInt(preferences[j]));
+            for (int k = 1; k < pairs.length; k++) {
+                Integer neighborVal = Integer.parseInt(pairs[k]);
+                Integer priceVal = Integer.parseInt(pricePairs[k]);
+                currNeighbors.add(new NeighborWeightTuple(neighborVal, priceVal));
             }
-            preferenceLists.add(preferenceList);
         }
-
-        return preferenceLists;
+        for (int i = 0; i < regions.size(); ++i) {
+            Region currStudent = regions.get(i);
+            ArrayList<NeighborWeightTuple> neighbors = tempNeighbors.get(i);
+            for (NeighborWeightTuple neighbor : neighbors) {
+                currStudent.setNeighborAndWeight(regions.get(neighbor.neighborID), neighbor.weight);
+            }
+        }
+        sc.close();
+        return regions;
     }
 
-    public static void testRun(Matching problem) {
-        Program1 program = new Program1();
-        boolean isStable;
+    public static ArrayList<Region> parseHeapInputFile(String filename) throws FileNotFoundException {
+        ArrayList<Region> regions = new ArrayList<>();
 
-        if (testGS_c) {
-            Matching GSMatching = program.stableMatchingGaleShapley_universityoptimal(problem);
-            System.out.println(GSMatching);
-            isStable = program.isStableMatching(GSMatching);
-            System.out.printf("%s: stable? %s\n", "Gale-Shapley University Optimal", isStable);
-            System.out.println();
+        Scanner sc = new Scanner(new File(filename));
+        String[] inputSize = sc.nextLine().split(" ");
+        for (int i = 0; i < inputSize.length; ++i) {
+            Region region = new Region(i);
+            region.setMinDist(Integer.valueOf(inputSize[i]));
+            regions.add(region);
         }
+        sc.close();
+        return regions;
+    }
 
-        if (testGS_i) {
-            Matching GSMatching = program.stableMatchingGaleShapley_studentoptimal(problem);
-            System.out.println(GSMatching);
-            isStable = program.isStableMatching(GSMatching);
-            System.out.printf("%s: stable? %s\n", "Gale-Shapley Student Optimal", isStable);
-            System.out.println();
+    // feel free to alter this method however you wish, we will replace it with our own version during grading
+    public static void testHeapRun(Heap<Region> heap) throws FileNotFoundException {
+        System.out.println("Original Heap:");
+        System.out.println(heap.toString());
+
+        Region r0 = new Region(7);
+        r0.setMinDist(54);
+        heap.insertNode(r0);
+        System.out.println("Heap after inserting a member r0(id: 7, value: 54): ");
+        System.out.println(heap.toString());
+
+        System.out.println("The minimal member of the heap: ");
+        Region minRegion = heap.findMin();
+        System.out.println("id: " + minRegion.getId() + " value: " + minRegion.getValue() + "\n");
+
+        System.out.println("The heap after extracting the minimal member: ");
+        heap.extractMin();
+        System.out.println(heap.toString());
+
+        System.out.println("The heap after changing the value of r0 from 54 to 1");
+        heap.changeKey(r0, 1);
+        System.out.println(heap.toString());
+
+        System.out.println("The heap after deleting r0: ");
+        heap.delete(r0);
+        System.out.println(heap);
+    }
+
+    // feel free to alter this method however you wish, we will replace it with our own version during grading
+
+    public static void testMSTRun(Problem problem){
+        System.out.println("Maximum total MST length: \n" + program.findMaximumLength(problem));
+    }
+    private static boolean assertEquals(int a, int b) {
+        // print out the two values and if they are equal or not
+        System.out.println(a + " == " + b + " : " + (a == b));
+        return a == b;
+    }
+
+    private static class NeighborWeightTuple {
+        public Integer neighborID;
+        public Integer weight;
+
+        NeighborWeightTuple(Integer neighborID, Integer weight) {
+            this.neighborID = neighborID;
+            this.weight = weight;
         }
     }
+
 }
